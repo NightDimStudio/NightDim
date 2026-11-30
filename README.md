@@ -14,6 +14,18 @@ macOS may block the first launch because Apple has not checked this build. If yo
 unsure, do not open it. See [Apple's explanation of the warning](https://support.apple.com/en-us/102445).
 Do not disable Gatekeeper.
 
+### If macOS blocks NightDim on first launch
+
+Use these steps only if the alert says Apple **cannot check NightDim for malicious software**, you downloaded the DMG from this repository, and you trust it. If the alert says NightDim **will damage your computer** or **is damaged**, do not open it.
+
+1. Dismiss the alert with **OK** or **Done**. If you opened NightDim from the disk image, drag it into **Applications** and try opening that copy once.
+2. Open the Apple menu > **System Settings > Privacy & Security**. Scroll down to **Security** and find the message naming **NightDim**.
+3. Click **Open Anyway**, then confirm when prompted. If the button has disappeared, try opening NightDim from Applications again and return to Settings.
+
+This exception applies only to NightDim. No Terminal command is needed. On a work or school Mac, ask IT if the option is unavailable.
+
+### If Accessibility is already on after an update
+
 If you replaced an older copy and the Accessibility switch is already on but NightDim still asks,
 quit NightDim, remove its entry under System Settings > Privacy & Security > Accessibility,
 add the copy from Applications, turn its switch on, and reopen it.
