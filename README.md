@@ -4,6 +4,20 @@ NightDim is a macOS 14+ menu-bar utility for **direct distribution**. Left-click
 
 Right-click or Control-click the lightbulb for Night Mode, Launch at Login, and Quit. macOS may require approval in Login Items. Low Power Mode is intentionally not changed.
 
+## Tester download
+
+**[Download NightDim for Mac (.dmg)](https://github.com/NightDimStudio/NightDim/raw/refs/heads/main/NightDim-Tester-Not-Notarized-by-Apple.dmg)**
+
+**Tester build: not notarized by Apple.** Requires macOS 14 or later. No Xcode needed.
+Open the image, drag NightDim to Applications, eject the image, and launch NightDim from Applications.
+macOS may block the first launch because Apple has not checked this build. If you are
+unsure, do not open it. See [Apple's explanation of the warning](https://support.apple.com/en-us/102445).
+Do not disable Gatekeeper.
+
+If you replaced an older copy and the Accessibility switch is already on but NightDim still asks,
+quit NightDim, remove its entry under System Settings > Privacy & Security > Accessibility,
+add the copy from Applications, turn its switch on, and reopen it.
+
 ## Build and install
 
 Open `NightDim.xcodeproj` in Xcode, select the NightDim scheme and your signing team, and run on My Mac. For a direct release, see [RELEASE.md](RELEASE.md). A SwiftUI [alternative front end](Variants/SwiftUIMenuBarExtra/) shares the same hardware implementation.
