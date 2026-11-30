@@ -1,0 +1,157 @@
+name: Release
+
+# Builds, signs, notarizes, and publishes NightDim.dmg whenever you push a version
+# tag like `v1.0.0` (or run it manually from the Actions tab).
+#
+# ──────────────────────────────────────────────────────────────────────────────
+# Required repository secrets  (Settings → Secrets and variables → Actions):
+#
+#   BUILD_CERTIFICATE_BASE64   Your "Developer ID Application" cert + private key,
+#                              exported from Keychain Access as a .p12, then:
+#                                base64 -i cert.p12 | pbcopy
+#   P12_PASSWORD               Password you set when exporting the .p12.
+#   KEYCHAIN_PASSWORD          Any random string (temp CI keychain password).
+#   APPLE_ID                   Your Apple Developer account email.
+#   APPLE_APP_PASSWORD         App-specific password (appleid.apple.com → Sign-In
+#                              & Security → App-Specific Passwords).
+#   APPLE_TEAM_ID              Your 10-char Team ID (Apple Developer → Membership).
+# ──────────────────────────────────────────────────────────────────────────────
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write          # needed to create the GitHub Release
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Test restore behavior before importing credentials
+        run: bash Tests/run.sh
+
+      - name: Install packaging tools
+        run: brew install create-dmg
+
+      - name: Import Developer ID certificate
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          umask 077
+          trap 'rm -f "$CERT_PATH"' EXIT
+
+          echo "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+
+          security import "$CERT_PATH" -P "$P12_PASSWORD" \
+            -T /usr/bin/codesign -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+
+          # Make the temp keychain the default search list so xcodebuild finds the cert.
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          rm -f "$CERT_PATH"
+
+      - name: Archive (Release, Hardened Runtime, Developer ID)
+        run: |
+          xcodebuild archive \
+            -project NightDim.xcodeproj \
+            -scheme NightDim \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/NightDim.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Developer ID Application" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            ENABLE_HARDENED_RUNTIME=YES \
+            OTHER_CODE_SIGN_FLAGS="--timestamp --options runtime"
+
+      - name: Export signed .app
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>developer-id</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key><string>manual</string>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/NightDim.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+
+      - name: Notarize the app
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          APP="$RUNNER_TEMP/export/NightDim.app"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/NightDim.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/NightDim.zip" \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" \
+            --wait
+          xcrun stapler staple "$APP"
+
+      - name: Build the DMG
+        run: |
+          ./package_dmg.sh "$RUNNER_TEMP/export/NightDim.app"
+          codesign --timestamp --sign "Developer ID Application" NightDim.dmg
+
+      - name: Notarize the DMG
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcrun notarytool submit NightDim.dmg \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" \
+            --wait
+          xcrun stapler staple NightDim.dmg
+
+      - name: Verify
+        run: |
+          codesign --verify --strict "$RUNNER_TEMP/export/NightDim.app"
+          spctl -a -vvv -t execute "$RUNNER_TEMP/export/NightDim.app"
+          xcrun stapler validate "$RUNNER_TEMP/export/NightDim.app"
+          codesign --verify --strict NightDim.dmg
+          xcrun stapler validate NightDim.dmg
+          spctl -a -vvv -t open --context context:primary-signature NightDim.dmg
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/cert.p12"
+          if [[ -e "$RUNNER_TEMP/build.keychain-db" ]]; then
+            security delete-keychain "$RUNNER_TEMP/build.keychain-db"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: NightDim.dmg
+          generate_release_notes: true

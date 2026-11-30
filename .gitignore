@@ -1,0 +1,28 @@
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Distributable artifacts
+*.dmg
+*.p12
+*.p8
+*.pem
+*.key
+*.provisionprofile
+*.mobileprovision
+*.xcarchive/
+*.dSYM/
+.env
+.env.*
+Config/Signing.local.xcconfig
