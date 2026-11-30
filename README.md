@@ -4,7 +4,7 @@ NightDim is a macOS 14+ menu-bar utility for **direct distribution**. Left-click
 
 Right-click or Control-click the lightbulb for Night Mode, Launch at Login, and Quit. macOS may require approval in Login Items. Low Power Mode is intentionally not changed.
 
-## Tester download
+## Download
 
 **[Download NightDim for Mac (.dmg)](https://github.com/NightDimStudio/NightDim/raw/refs/heads/main/NightDim-Tester-Not-Notarized-by-Apple.dmg)**
 
