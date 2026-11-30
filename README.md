@@ -8,7 +8,7 @@ Right-click or Control-click the lightbulb for Night Mode, Launch at Login, and 
 
 **[Download NightDim for Mac (.dmg)](https://github.com/NightDimStudio/NightDim/raw/refs/heads/main/NightDim-Tester-Not-Notarized-by-Apple.dmg)**
 
-**Tester build: not notarized by Apple.** Requires macOS 14 or later. No Xcode needed.
+**Demo build: not notarized by Apple.** Requires macOS 14 or later. No Xcode needed.
 Open the image, drag NightDim to Applications, eject the image, and launch NightDim from Applications.
 macOS may block the first launch because Apple has not checked this build. If you are
 unsure, do not open it. See [Apple's explanation of the warning](https://support.apple.com/en-us/102445).
